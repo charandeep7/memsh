@@ -79,7 +79,7 @@ func (m pickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		if m.width > 0 {
-			m.input.Width = min(60, m.width-10)
+			m.input.Width = pickerInputWidth(m.width)
 		}
 		return m, nil
 	case tea.KeyMsg:
@@ -131,13 +131,7 @@ func (m pickerModel) View() string {
 	emptyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Italic(true)
 	borderStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(1, 2)
 
-	availableWidth := max(60, m.width-6)
-	if configuredWidth := config.PickerWidth(); configuredWidth > 0 {
-		availableWidth = min(configuredWidth, availableWidth)
-	}
-	if availableWidth > 140 {
-		availableWidth = 140
-	}
+	availableWidth := pickerBoxWidth(m.width)
 	separator := strings.Repeat("─", max(10, availableWidth-4))
 	inputLine := promptStyle.Render("memsh> ") + m.input.View()
 
@@ -153,7 +147,7 @@ func (m pickerModel) View() string {
 	} else {
 		for _, item := range visibleItems {
 			if item.index == m.cursor {
-				lines = append(lines, selectedStyle.Render("  "+item.item.Display))
+				lines = append(lines, selectedStyle.Render("  "+truncate(item.item.Display, rowWidth)))
 			} else {
 				lines = append(lines, normalStyle.Render("  "+truncate(item.item.Display, rowWidth)))
 			}
@@ -206,6 +200,29 @@ func (m pickerModel) visibleCommands() []visibleCommand {
 		items = append(items, visibleCommand{index: index, item: m.filtered[index]})
 	}
 	return items
+}
+
+// pickerBoxWidth returns the box content width for a terminal termWidth
+// columns wide. The rendered border adds 2 columns, so the content is
+// clamped to termWidth-2: any frame line wider than the terminal wraps and
+// corrupts bubbletea's repaint (broken borders, duplicated input lines).
+func pickerBoxWidth(termWidth int) int {
+	width := max(60, termWidth-6)
+	if configured := config.PickerWidth(); configured > 0 {
+		width = min(configured, width)
+	}
+	width = min(width, 140)
+	if termWidth > 0 {
+		width = min(width, max(20, termWidth-2))
+	}
+	return width
+}
+
+// pickerInputWidth returns the text-input width that fits on the input line
+// of a box rendered for termWidth: box interior (padding 2 each side) minus
+// the "memsh> " prompt and one cell for the cursor.
+func pickerInputWidth(termWidth int) int {
+	return max(10, min(60, pickerBoxWidth(termWidth)-4-8))
 }
 
 // truncate collapses a command to a single line no wider than w display

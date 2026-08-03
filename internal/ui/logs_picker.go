@@ -9,8 +9,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-
-	"github.com/charandeep-motive/memsh/internal/config"
 	"github.com/charandeep-motive/memsh/internal/db"
 )
 
@@ -180,7 +178,7 @@ func (m logsPickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		if m.width > 0 {
-			m.input.Width = min(60, m.width-10)
+			m.input.Width = pickerInputWidth(m.width)
 		}
 		return m, nil
 	case tea.KeyMsg:
@@ -235,13 +233,7 @@ func (m logsPickerModel) View() string {
 	previewStyle  := lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 	borderStyle   := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("8")).Padding(1, 2)
 
-	availableWidth := max(60, m.width-6)
-	if configuredWidth := config.PickerWidth(); configuredWidth > 0 {
-		availableWidth = min(configuredWidth, availableWidth)
-	}
-	if availableWidth > 140 {
-		availableWidth = 140
-	}
+	availableWidth := pickerBoxWidth(m.width)
 	separator := strings.Repeat("─", max(10, availableWidth-4))
 	inputLine := promptStyle.Render("memsh> ") + m.input.View()
 
@@ -263,7 +255,7 @@ func (m logsPickerModel) View() string {
 			ts := v.log.ExecutedAt.Format("Jan _2 15:04")
 			display := ts + "  " + v.log.Command
 			if v.index == m.cursor {
-				lines = append(lines, selectedStyle.Render("  "+display))
+				lines = append(lines, selectedStyle.Render("  "+truncate(display, rowWidth)))
 			} else {
 				lines = append(lines, normalStyle.Render("  "+truncate(display, rowWidth)))
 			}

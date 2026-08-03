@@ -1,6 +1,53 @@
 package ui
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+func newTestPickerModel(items []PickerItem, width int, height int) pickerModel {
+	input := textinput.New()
+	input.Placeholder = "Search commands"
+	input.Focus()
+	input.CharLimit = 0
+	input.Width = 50
+
+	model := pickerModel{
+		title:    "memsh suggestions",
+		help:     "Type to filter, Up/Down to move, Enter to select, Esc to cancel",
+		input:    input,
+		allItems: items,
+	}
+	model.filtered = model.filterItems()
+
+	updated, _ := model.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	return updated.(pickerModel)
+}
+
+func TestPickerViewFitsTerminalWidth(t *testing.T) {
+	longCommand := "Jul 17 14:52  kubectl --context svcs--prvw--use1 -n fleetcard exec fleetcard--prvw--use1--abcdef1234-x9z2 -- bundle exec rails runner 'puts Fleet.count'"
+	items := []PickerItem{
+		{Display: longCommand},
+		{Display: "Jul 28 12:47  kubectl config use-context svcs--prvw--use1"},
+		{Display: "Mar 31 14:32  mtv fleetcard-shell prvw"},
+	}
+
+	for _, width := range []int{30, 40, 64, 80, 130} {
+		model := newTestPickerModel(items, width, 35)
+		// Cursor on the long item: the selected row must fit too.
+		model.cursor = 0
+
+		for i, line := range strings.Split(model.View(), "\n") {
+			if got := lipgloss.Width(line); got > width {
+				t.Errorf("terminal width %d: line %d is %d cells wide: %q", width, i, got, line)
+			}
+		}
+	}
+}
 
 func TestTruncate(t *testing.T) {
 	cases := []struct {
