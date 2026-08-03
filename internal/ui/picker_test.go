@@ -9,6 +9,32 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+func TestTruncateMiddle(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		w    int
+		want string
+	}{
+		{"short unchanged", "git status", 20, "git status"},
+		{"exact width unchanged", "abcde", 5, "abcde"},
+		{"long cut keeps head and tail", "kubectl get pods -n fleetcard", 15, "kubec.....tcard"},
+		{"newline collapses to first line", "line one\nline two", 20, "line one"},
+		{"tiny width falls back to tail truncate", "hello world", 3, "he…"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := truncateMiddle(tc.in, tc.w); got != tc.want {
+				t.Errorf("truncateMiddle(%q, %d) = %q, want %q", tc.in, tc.w, got, tc.want)
+			}
+			if got := lipgloss.Width(truncateMiddle(tc.in, tc.w)); got > tc.w {
+				t.Errorf("truncateMiddle(%q, %d) width = %d, want <= %d", tc.in, tc.w, got, tc.w)
+			}
+		})
+	}
+}
+
 func newTestPickerModel(items []PickerItem, width int, height int) pickerModel {
 	input := textinput.New()
 	input.Placeholder = "Search commands"

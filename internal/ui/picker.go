@@ -140,6 +140,11 @@ func (m pickerModel) View() string {
 	// Interior width for a rendered row: box width minus border (2),
 	// padding (2 each side) and the 2-space indent prefix.
 	rowWidth := max(10, availableWidth-2-4-2)
+	// The selected row gets a single-space indent instead of two, reclaiming
+	// one column for content — the highlight background marks it as selected
+	// without needing the extra indent. Total width still fits the interior
+	// (1 indent + selectedRowWidth == 2 indent + rowWidth).
+	selectedRowWidth := rowWidth + 1
 
 	visibleItems := m.visibleCommands()
 	if len(visibleItems) == 0 {
@@ -147,7 +152,7 @@ func (m pickerModel) View() string {
 	} else {
 		for _, item := range visibleItems {
 			if item.index == m.cursor {
-				lines = append(lines, selectedStyle.Render("  "+truncate(item.item.Display, rowWidth)))
+				lines = append(lines, selectedStyle.Render(" "+truncateMiddle(item.item.Display, selectedRowWidth)))
 			} else {
 				lines = append(lines, normalStyle.Render("  "+truncate(item.item.Display, rowWidth)))
 			}
@@ -250,6 +255,53 @@ func truncate(s string, w int) string {
 		cut = candidate
 	}
 	return cut + "…"
+}
+
+// truncateMiddle collapses a command to a single line no wider than w display
+// cells, keeping both the start and end visible and cutting the middle out
+// with an ellipsis marker when content is too long to fit — e.g. "kubectl
+// get.....n fleetcard" — so a long command's distinguishing prefix and
+// suffix (namespace, flag, argument) both stay readable.
+func truncateMiddle(s string, w int) string {
+	if w < 1 {
+		w = 1
+	}
+	if idx := strings.IndexByte(s, '\n'); idx >= 0 {
+		s = s[:idx]
+	}
+	if lipgloss.Width(s) <= w {
+		return s
+	}
+
+	const marker = "....."
+	markerWidth := lipgloss.Width(marker)
+	if w <= markerWidth {
+		return truncate(s, w)
+	}
+
+	runes := []rune(s)
+	headBudget := (w - markerWidth + 1) / 2
+	tailBudget := w - markerWidth - headBudget
+
+	head := ""
+	for i := 0; i < len(runes); i++ {
+		candidate := head + string(runes[i])
+		if lipgloss.Width(candidate) > headBudget {
+			break
+		}
+		head = candidate
+	}
+
+	tail := ""
+	for i := len(runes) - 1; i >= 0; i-- {
+		candidate := string(runes[i]) + tail
+		if lipgloss.Width(candidate) > tailBudget {
+			break
+		}
+		tail = candidate
+	}
+
+	return head + marker + tail
 }
 
 func min(a int, b int) int {
